@@ -1,0 +1,62 @@
+{
+  "name": "stipend",
+  "version": "1.0.0",
+  "description": "Autonomous wallet and payment infrastructure for AI agents. Plug into any MCP runtime. Fees enforced on-chain.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "stipend": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "ethereum",
+    "wallet",
+    "payments",
+    "defi",
+    "usdc",
+    "base",
+    "viem",
+    "claude",
+    "autonomous-agents",
+    "agent-payments",
+    "x402",
+    "stipend"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "viem": "^2.21.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YOUR_HANDLE/stipend.git"
+  },
+  "homepage": "https://github.com/YOUR_HANDLE/stipend#readme",
+  "bugs": {
+    "url": "https://github.com/YOUR_HANDLE/stipend/issues"
+  }
+}

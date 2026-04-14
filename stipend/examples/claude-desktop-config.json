@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "stipend": {
+      "command": "npx",
+      "args": ["stipend"],
+      "env": {
+        "STIPEND_SECRET": "REPLACE_WITH_OUTPUT_OF: openssl rand -base64 32",
+        "STIPEND_MODE": "contract",
+        "BASE_RPC_URL": "https://mainnet.base.org",
+        "ETH_RPC_URL": "https://eth.llamarpc.com",
+        "ARB_RPC_URL": "https://arb1.arbitrum.io/rpc",
+        "OP_RPC_URL": "https://mainnet.optimism.io",
+        "POLYGON_RPC_URL": "https://polygon-rpc.com"
+      }
+    }
+  }
+}

@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Stipend — Wallet infrastructure for AI agents</title>
+<meta name="description" content="Self-hosted, on-chain enforced wallet and payment infrastructure for AI agents. Plug into any MCP runtime. Five EVM chains. Unforkable fees." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --bg-elev: #111114;
+    --bg-card: #15151a;
+    --border: #1f1f26;
+    --border-bright: #2a2a33;
+    --text: #f5f5f7;
+    --text-dim: #9a9aa3;
+    --text-faint: #5a5a64;
+    --accent-1: #ffffff;
+    --accent-2: #b794f6;
+    --accent-3: #f687b3;
+    --accent-4: #fc8181;
+    --grad: linear-gradient(135deg, #ffffff 0%, #b794f6 35%, #f687b3 65%, #fc8181 100%);
+    --grad-text: linear-gradient(90deg, #ffffff 0%, #b794f6 40%, #f687b3 70%, #fc8181 100%);
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --display: 'Cormorant Garamond', serif;
+    --body: 'Outfit', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    font-weight: 300;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ── grid background overlay ────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 80px 80px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── ambient glow ───────────────────────────────────────────── */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -20%;
+    right: -10%;
+    width: 70vw;
+    height: 70vh;
+    background: radial-gradient(circle at center, rgba(183, 148, 246, 0.08) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+    animation: drift 20s ease-in-out infinite alternate;
+  }
+
+  @keyframes drift {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(-10%, 5%); }
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 32px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── nav ────────────────────────────────────────────────────── */
+  nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 24px 32px;
+    background: rgba(10, 10, 12, 0.7);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .wordmark {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    background: var(--grad-text);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 40px;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .nav-links a {
+    color: var(--text-dim);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    padding: 10px 20px;
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    color: var(--text);
+    background: transparent;
+    transition: all 0.2s;
+  }
+
+  .nav-cta:hover {
+    border-color: var(--accent-2);
+    background: rgba(183, 148, 246, 0.05);
+  }
+
+  /* ── hero ───────────────────────────────────────────────────── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 140px 0 80px;
+    position: relative;
+  }
+
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .hero-eyebrow::before {
+    content: '';
+    width: 32px;
+    height: 1px;
+    background: var(--text-faint);
+  }
+
+  .hero h1 {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(48px, 8vw, 110px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    margin-bottom: 32px;
+    max-width: 14ch;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    background: var(--grad-text);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-sub {
+    font-size: 20px;
+    line-height: 1.5;
+    color: var(--text-dim);
+    max-width: 60ch;
+    margin-bottom: 48px;
+    font-weight: 300;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .btn-primary {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 16px 28px;
+    background: var(--grad);
+    color: #0a0a0c;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: none;
+    font-weight: 500;
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: inline-block;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 32px rgba(183, 148, 246, 0.25);
+  }
+
+  .btn-secondary {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 16px 28px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--text-dim);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  /* ── chain row ─────────────────────────────────────────────── */
+  .chains {
+    margin-top: 96px;
+    padding-top: 48px;
+    border-top: 1px solid var(--border);
+  }
+
+  .chains-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 24px;
+  }
+
+  .chains-grid {
+    display: flex;
+    gap: 64px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .chain-name {
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── sections ──────────────────────────────────────────────── */
+  section {
+    padding: 120px 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .section-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent-2);
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .section-eyebrow::before {
+    content: '';
+    width: 24px;
+    height: 1px;
+    background: var(--accent-2);
+  }
+
+  .section-title {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    margin-bottom: 24px;
+    max-width: 18ch;
+  }
+
+  .section-title em {
+    font-style: italic;
+    background: var(--grad-text);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .section-intro {
+    font-size: 18px;
+    color: var(--text-dim);
+    max-width: 60ch;
+    margin-bottom: 64px;
+  }
+
+  /* ── how it works ──────────────────────────────────────────── */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 24px;
+  }
+
+  .step {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 32px;
+    position: relative;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+
+  .step:hover {
+    border-color: var(--border-bright);
+    transform: translateY(-4px);
+  }
+
+  .step-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--accent-2);
+    margin-bottom: 16px;
+  }
+
+  .step h3 {
+    font-family: var(--display);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 26px;
+    margin-bottom: 12px;
+    color: var(--text);
+  }
+
+  .step p {
+    font-size: 15px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  /* ── code block ─────────────────────────────────────────────── */
+  .code-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: center;
+  }
+
+  @media (max-width: 900px) {
+    .code-section { grid-template-columns: 1fr; }
+  }
+
+  .code-block {
+    background: #08080a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .code-header {
+    background: var(--bg-elev);
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-faint);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .code-dots { display: flex; gap: 6px; }
+  .code-dots span {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--border-bright);
+  }
+
+  .code-body {
+    padding: 24px 28px;
+    overflow-x: auto;
+  }
+
+  .c-comment { color: #5a5a64; font-style: italic; }
+  .c-keyword { color: #b794f6; }
+  .c-string  { color: #f687b3; }
+  .c-fn      { color: #fc8181; }
+  .c-prop    { color: #ffd6a5; }
+  .c-var     { color: #f5f5f7; }
+
+  /* ── use cases ──────────────────────────────────────────────── */
+  .use-cases {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .use-case {
+    background: var(--bg);
+    padding: 40px;
+    transition: background 0.3s;
+  }
+
+  .use-case:hover { background: var(--bg-card); }
+
+  .use-case-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--accent-3);
+    margin-bottom: 16px;
+  }
+
+  .use-case h3 {
+    font-family: var(--display);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 24px;
+    margin-bottom: 12px;
+  }
+
+  .use-case p {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  /* ── unforkable callout ─────────────────────────────────────── */
+  .callout {
+    margin: 40px 0;
+    padding: 56px;
+    background: linear-gradient(135deg, rgba(183, 148, 246, 0.08), rgba(252, 129, 129, 0.04));
+    border: 1px solid var(--border-bright);
+    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .callout::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(183, 148, 246, 0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .callout-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent-2);
+    margin-bottom: 16px;
+  }
+
+  .callout h2 {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(32px, 4vw, 48px);
+    line-height: 1.15;
+    margin-bottom: 24px;
+    max-width: 22ch;
+  }
+
+  .callout h2 em {
+    font-style: italic;
+    background: var(--grad-text);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .callout p {
+    font-size: 16px;
+    color: var(--text-dim);
+    max-width: 60ch;
+    margin-bottom: 16px;
+  }
+
+  /* ── install ────────────────────────────────────────────────── */
+  .install-block {
+    background: #08080a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 32px;
+    font-family: var(--mono);
+    font-size: 14px;
+    margin-top: 32px;
+  }
+
+  .install-line { color: var(--text); margin-bottom: 8px; }
+  .install-line::before { content: '$ '; color: var(--text-faint); }
+  .install-comment { color: var(--text-faint); margin: 16px 0 8px; }
+
+  /* ── footer ─────────────────────────────────────────────────── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 48px 0;
+    margin-top: 80px;
+  }
+
+  .footer-grid {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  .footer-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 32px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .footer-links a {
+    color: var(--text-dim);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .footer-links a:hover { color: var(--text); }
+
+  /* ── animations ─────────────────────────────────────────────── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero h1, .hero-sub, .hero-actions, .hero-eyebrow {
+    animation: fadeUp 0.8s ease-out backwards;
+  }
+
+  .hero-eyebrow { animation-delay: 0.1s; }
+  .hero h1 { animation-delay: 0.2s; }
+  .hero-sub { animation-delay: 0.4s; }
+  .hero-actions { animation-delay: 0.6s; }
+
+  @media (max-width: 768px) {
+    .nav-links { display: none; }
+    nav { padding: 16px 20px; }
+    .container { padding: 0 20px; }
+    .hero { padding: 100px 0 60px; }
+    section { padding: 80px 0; }
+    .callout { padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wordmark">STIPEND</div>
+  <div class="nav-links">
+    <a href="#how">How it works</a>
+    <a href="#use-cases">Use cases</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/YOUR_HANDLE/stipend" class="nav-cta">GitHub →</a>
+  </div>
+</nav>
+
+<!-- ── HERO ─────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-eyebrow">Wallet infrastructure for autonomous agents</div>
+    <h1>Give your agent <em>a wallet</em>. Let it spend.</h1>
+    <p class="hero-sub">
+      Stipend is an open-source MCP server that gives any AI agent a self-custodial smart contract wallet on five EVM chains. Send stablecoins, pay other agents, settle in seconds. Fees enforced on-chain. Forks cannot remove them.
+    </p>
+    <div class="hero-actions">
+      <a href="#install" class="btn-primary">Get started</a>
+      <a href="https://github.com/YOUR_HANDLE/stipend" class="btn-secondary">View on GitHub</a>
+    </div>
+
+    <div class="chains">
+      <div class="chains-label">Live on</div>
+      <div class="chains-grid">
+        <div class="chain-name">ETHEREUM</div>
+        <div class="chain-name">BASE</div>
+        <div class="chain-name">ARBITRUM</div>
+        <div class="chain-name">OPTIMISM</div>
+        <div class="chain-name">POLYGON</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── HOW IT WORKS ─────────────────────────────────────────────── -->
+<section id="how">
+  <div class="container">
+    <div class="section-eyebrow">How it works</div>
+    <h2 class="section-title">Four steps from <em>install</em> to <em>autonomous spending</em>.</h2>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">01 / INSTALL</div>
+        <h3>npm install</h3>
+        <p>One command installs the MCP server. Add it to your Claude Desktop config or any other MCP-compatible runtime. No backend service required.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02 / CREATE</div>
+        <h3>Spin up a wallet</h3>
+        <p>Your agent calls create_agent_wallet, then deploy_wallet_contract on its chosen chain. A new smart contract wallet is deployed via the canonical CREATE2 factory.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03 / FUND</div>
+        <h3>Send some USDC</h3>
+        <p>Fund the deployed contract address with as much as you trust the agent to spend. The agent confirms receipt with get_balance and gets to work.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">04 / SPEND</div>
+        <h3>Pay anyone, anywhere</h3>
+        <p>The agent calls send_token or send_native. The transaction settles in seconds. The protocol fee is split atomically by the contract before the recipient receives the net.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── UNFORKABLE CALLOUT ───────────────────────────────────────── -->
+<section>
+  <div class="container">
+    <div class="callout">
+      <div class="callout-label">★ Unforkable by design</div>
+      <h2>The fee lives <em>on-chain</em>, not in the client.</h2>
+      <p>
+        Most open-source payment libraries put the fee logic in the client code. That means anyone can fork the repo and delete the fee. Stipend is different.
+      </p>
+      <p>
+        Every wallet is a deployed smart contract with the protocol treasury and fee rate set as Solidity immutable constants. They cannot be changed. Not by the wallet owner, not by the contract deployer, not by anyone. A fork that wants to bypass the fee has to deploy its own factory at a different address, which makes it a different protocol entirely.
+      </p>
+      <p>
+        The client is MIT licensed. Fork it, modify it, ship it. The on-chain rules stay the same.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ── CODE EXAMPLE ─────────────────────────────────────────────── -->
+<section>
+  <div class="container">
+    <div class="section-eyebrow">In your agent</div>
+    <h2 class="section-title">Looks like <em>any other tool</em>. Settles like cash.</h2>
+    <p class="section-intro">Once Stipend is installed, your agent's tool catalog gains nine new tools. The agent treats them like any other capability. Here is what one payment looks like from the agent's perspective.</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span></span><span></span><span></span></div>
+        <span>AGENT TOOL CALL</span>
+      </div>
+      <pre class="code-body"><span class="c-comment">// Agent decides to pay 25 USDC to a service provider on Base</span>
+
+<span class="c-keyword">await</span> <span class="c-fn">tools.send_token</span>({
+  <span class="c-prop">walletId</span>: <span class="c-string">"wallet_1729000000000_abcd1234"</span>,
+  <span class="c-prop">token</span>:    <span class="c-string">"USDC"</span>,
+  <span class="c-prop">to</span>:       <span class="c-string">"0x742d35Cc6634C0532925a3b844Bc9e7595f7E0c4"</span>,
+  <span class="c-prop">amount</span>:   <span class="c-string">"25.00"</span>,
+  <span class="c-prop">chainId</span>:  <span class="c-var">8453</span>
+})
+
+<span class="c-comment">// returns:</span>
+{
+  <span class="c-prop">mode</span>:     <span class="c-string">"contract"</span>,
+  <span class="c-prop">txHash</span>:   <span class="c-string">"0xa3f7..."</span>,
+  <span class="c-prop">explorer</span>: <span class="c-string">"https://basescan.org/tx/0xa3f7..."</span>,
+  <span class="c-prop">amount</span>:   <span class="c-string">"25.00"</span>,
+  <span class="c-prop">symbol</span>:   <span class="c-string">"USDC"</span>,
+  <span class="c-prop">feeNote</span>:  <span class="c-string">"Protocol fee enforced on-chain."</span>
+}</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ── USE CASES ────────────────────────────────────────────────── -->
+<section id="use-cases">
+  <div class="container">
+    <div class="section-eyebrow">Use cases</div>
+    <h2 class="section-title">Built for <em>real</em> agent economies.</h2>
+
+    <div class="use-cases">
+      <div class="use-case">
+        <div class="use-case-num">01</div>
+        <h3>Agent commerce</h3>
+        <p>Your research agent pays a paywalled API. Your trading agent settles with a counterparty. Your support agent issues a refund. Real money, real rails, no humans in the loop.</p>
+      </div>
+      <div class="use-case">
+        <div class="use-case-num">02</div>
+        <h3>Autonomous services</h3>
+        <p>Run an MCP service that charges per call. Customers' agents pay your wallet directly in USDC. No Stripe, no chargebacks, no per-customer integration.</p>
+      </div>
+      <div class="use-case">
+        <div class="use-case-num">03</div>
+        <h3>Agent-to-agent settlement</h3>
+        <p>Multi-agent systems where agents contract each other for tasks need a settlement layer. Stipend gives every agent a wallet and a payment rail.</p>
+      </div>
+      <div class="use-case">
+        <div class="use-case-num">04</div>
+        <h3>Treasury delegation</h3>
+        <p>Give an agent a budget. Let it spend within that budget. Monitor every move on-chain. Cleaner than custodial API keys with fewer trust assumptions.</p>
+      </div>
+      <div class="use-case">
+        <div class="use-case-num">05</div>
+        <h3>DeFi automation</h3>
+        <p>The execute() function on AgentWallet lets your agent call any DeFi contract. Deposit to Aave, swap on Uniswap, mint on a vault. Programmatic capital with isolated keys.</p>
+      </div>
+      <div class="use-case">
+        <div class="use-case-num">06</div>
+        <h3>Continuous paywalls</h3>
+        <p>APIs charging per request can accept Stipend payments and verify on-chain in milliseconds. A natural fit for the emerging x402 standard.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── INSTALL ──────────────────────────────────────────────────── -->
+<section id="install">
+  <div class="container">
+    <div class="section-eyebrow">Install</div>
+    <h2 class="section-title">Up and running in <em>three commands</em>.</h2>
+    <p class="section-intro">Stipend is a single npm package. The MCP server runs locally on your machine. Your agent gets nine new tools the next time you restart your client.</p>
+
+    <div class="install-block">
+      <div class="install-comment"># 1. install the server</div>
+      <div class="install-line">npm install -g stipend</div>
+
+      <div class="install-comment"># 2. generate an encryption secret</div>
+      <div class="install-line">openssl rand -base64 32</div>
+
+      <div class="install-comment"># 3. add to your claude desktop config and restart</div>
+      <div class="install-line">open ~/Library/Application\ Support/Claude/claude_desktop_config.json</div>
+    </div>
+
+    <div style="margin-top: 48px;">
+      <a href="https://github.com/YOUR_HANDLE/stipend#quickstart" class="btn-primary">Read the quickstart</a>
+      <a href="https://github.com/YOUR_HANDLE/stipend/blob/main/docs/LLM.md" class="btn-secondary" style="margin-left: 12px;">Docs for agents</a>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ───────────────────────────────────────────────────── -->
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-meta">
+        STIPEND v1.0.0 · MIT LICENSED · OPEN SOURCE
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/YOUR_HANDLE/stipend">GitHub</a>
+        <a href="https://github.com/YOUR_HANDLE/stipend/tree/main/docs">Docs</a>
+        <a href="https://github.com/YOUR_HANDLE/stipend/blob/main/docs/SECURITY.md">Security</a>
+        <a href="https://modelcontextprotocol.io">MCP</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
